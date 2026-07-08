@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>코인 동향</title>
+<style>
+:root{
+  --bg:#08090C;--s1:#0D1018;--s2:#111620;--bd:#1C2538;
+  --up:#27C87A;--dn:#E85050;--tl:#2DD4BF;--am:#F0A830;
+  --tx:#CDD8EC;--m1:#8090A8;--m2:#50607A;--r:6px;
+  --fn:'SF Mono','Fira Code','Consolas',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--tx);font-family:-apple-system,'Segoe UI',system-ui,sans-serif;
+     font-size:22px;min-height:100vh;padding-bottom:40px}
+.up{color:var(--up)}.dn{color:var(--dn)}.neu{color:var(--m1)}
+
+/* 헤더 */
+#hdr{position:sticky;top:0;z-index:100;background:rgba(8,9,12,.95);backdrop-filter:blur(10px);
+     border-bottom:1px solid var(--bd);padding:12px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#hdr h1{font-size:20px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+#hdr h1 span{color:var(--tl)}
+#ts{font-size:14px;color:var(--m2);margin-left:auto;white-space:nowrap}
+#cntbox{font-size:14px;color:var(--m1);white-space:nowrap}
+#rfbtn{background:var(--s2);border:1px solid var(--bd);color:var(--m1);
+       padding:6px 14px;border-radius:4px;cursor:pointer;font-size:14px}
+#rfbtn:hover{color:var(--tl);border-color:var(--tl)}
+
+#lbar{height:2px;background:linear-gradient(90deg,var(--tl),var(--am),var(--tl));
+      background-size:200% 100%;animation:lb 1.2s linear infinite;display:none}
+@keyframes lb{0%{background-position:200% 0}100%{background-position:-200% 0}}
+#err{display:none;background:rgba(232,80,80,.1);border:1px solid var(--dn);
+     border-radius:var(--r);padding:12px 16px;color:var(--dn);font-size:15px;margin:12px 16px 0}
+
+.wrap{padding:16px}
+
+/* 스탯 카드 */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+@media(max-width:700px){.stats{grid-template-columns:repeat(2,1fr)}}
+.sc{background:var(--s1);border:1px solid var(--bd);border-radius:var(--r);padding:14px 16px}
+.sc-l{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--m2);margin-bottom:6px}
+.sc-v{font-size:30px;font-weight:700;line-height:1.1;font-family:var(--fn)}
+.sc-s{font-size:14px;color:var(--m1);margin-top:5px}
+
+/* 패널 */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;align-items:start}
+@media(max-width:640px){.g2{grid-template-columns:1fr}}
+.col{display:flex;flex-direction:column;gap:10px}
+.panel{background:var(--s1);border:1px solid var(--bd);border-radius:var(--r);padding:14px 16px;margin-bottom:14px}
+.panel:last-child{margin-bottom:0}
+
+/* 섹션 헤더 — 키움 */
+.sec-hd{font-size:17px;font-weight:600;color:var(--tx);
+        padding-bottom:10px;border-bottom:1px solid var(--bd);margin-bottom:12px;
+        display:flex;align-items:center;gap:7px}
+
+/* 고래 */
+.wh{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid rgba(28,37,56,.5)}
+.wh:last-child{border-bottom:none}
+.wh-sym{font-weight:700;font-size:16px;min-width:58px}
+.wh-pct{font-family:var(--fn);font-size:14px;font-weight:700;min-width:64px}
+.wh-pct.l{text-align:right}
+.wh-bar{flex:1;height:14px;border-radius:3px;overflow:hidden;background:rgba(232,80,80,.18)}
+.wh-bar-l{height:100%;background:rgba(39,200,122,.32);transition:width .4s}
+
+/* 무버 */
+.mv{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid rgba(28,37,56,.6)}
+.mv:last-child{border-bottom:none}
+.mv-rk{font-size:13px;color:var(--m2);width:18px;text-align:right;flex-shrink:0;font-family:var(--fn)}
+.mv-sym{font-weight:700;font-size:16px;min-width:70px}
+.mv-pr{font-size:14px;color:var(--m1);flex:1;font-family:var(--fn)}
+.mv-chg{font-family:var(--fn);font-size:16px;font-weight:700;min-width:60px;text-align:right}
+
+/* 테이블 */
+.tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse}
+th{font-size:16px;text-transform:uppercase;letter-spacing:.04em;color:var(--m2);
+   padding:6px 8px;text-align:right;border-bottom:1px solid var(--bd);white-space:nowrap}
+th:first-child{text-align:left}
+td{padding:8px 10px;text-align:right;border-bottom:1px solid rgba(28,37,56,.45);
+   font-family:var(--fn);font-size:19px;white-space:nowrap}
+td:first-child{text-align:left;font-family:-apple-system,'Segoe UI',system-ui,sans-serif;font-weight:700;font-size:19px}
+tr:hover td{background:var(--s2)}
+.rk{color:var(--m2);font-size:12px;margin-right:5px;font-family:var(--fn)}
+
+/* 필 */
+.pill{display:inline-block;padding:3px 7px;border-radius:4px;font-size:14px;font-weight:700;font-family:var(--fn)}
+.pill.up{background:rgba(39,200,122,.12);color:var(--up)}
+.pill.dn{background:rgba(232,80,80,.12);color:var(--dn)}
+.pill.neu{background:rgba(80,96,122,.12);color:var(--m1)}
+
+/* 펀딩 next 배지 */
+.fd-next{font-size:13px;color:var(--am);font-family:var(--fn);margin-bottom:10px;
+         background:rgba(240,168,48,.08);border:1px solid rgba(240,168,48,.2);
+         border-radius:4px;padding:5px 10px;display:inline-block}
+
+/* ── 이벤트 섹션 ── */
+.ev-row{display:flex;align-items:center;gap:12px;padding:9px 0;
+        border-bottom:1px solid rgba(28,37,56,.5)}
+.ev-row:last-child{border-bottom:none}
+.ev-row.past{opacity:.38}
+.ev-date{font-family:var(--fn);font-size:14px;color:var(--m1);min-width:58px;flex-shrink:0}
+.ev-dday{font-family:var(--fn);font-size:14px;font-weight:700;min-width:44px;text-align:center;flex-shrink:0}
+.ev-sym{font-weight:700;font-size:16px;min-width:58px;flex-shrink:0}
+.ev-desc{font-size:16px;flex:1}
+.ev-badge{flex-shrink:0;display:flex;align-items:center;gap:5px;
+          font-size:14px;font-weight:700;padding:3px 10px;border-radius:20px;white-space:nowrap}
+.ev-badge.good{background:rgba(39,200,122,.12);color:var(--up);border:1px solid rgba(39,200,122,.25)}
+.ev-badge.bad {background:rgba(232,80,80,.12); color:var(--dn);border:1px solid rgba(232,80,80,.25)}
+.ev-badge.watch{background:rgba(240,168,48,.12);color:var(--am);border:1px solid rgba(240,168,48,.25)}
+.ev-badge.neu{background:rgba(80,96,122,.12);color:var(--m1);border:1px solid rgba(80,96,122,.25)}
+
+#foot{text-align:center;font-size:14px;color:var(--m2);padding-top:20px;line-height:2}
+code{background:var(--s2);padding:2px 7px;border-radius:3px;font-family:var(--fn);font-size:13px}
+</style>
+</head>
+<body>
+
+<div id="lbar"></div>
+<div id="hdr">
+  <h1>📊 코인 <span>동향</span></h1>
+  <span id="ts">--</span>
+  <span id="cntbox" style="display:none">↻ <b id="sec">30</b>s</span>
+  <button id="rfbtn" onclick="load()">새로고침</button>
+</div>
+<div id="err"></div>
+
+<div class="wrap">
+
+  <div class="stats" id="stats">
+    <div class="sc"><div class="sc-l">BTC</div><div class="sc-v neu">--</div><div class="sc-s">--</div></div>
+    <div class="sc"><div class="sc-l">ETH</div><div class="sc-v neu">--</div><div class="sc-s">--</div></div>
+    <div class="sc"><div class="sc-l">공포탐욕</div><div class="sc-v neu">--</div><div class="sc-s">--</div></div>
+    <div class="sc"><div class="sc-l">다음 펀딩 (KST)</div><div class="sc-v neu" id="fund-time" style="font-size:22px">--</div><div class="sc-s" id="fund-cd">--</div></div>
+  </div>
+
+  <!-- 고래 -->
+  <div class="panel">
+    <div class="sec-hd">🐋 고래 포지션 <span style="font-size:14px;color:var(--m2);font-weight:400">(상위 트레이더 롱/숏)</span></div>
+    <div id="whale"></div>
+  </div>
+
+  <!-- 2열 -->
+  <div class="g2">
+    <div class="col">
+      <div class="panel">
+        <div class="sec-hd">🚀 급등 TOP 6</div>
+        <div id="gainers"></div>
+      </div>
+      <div class="panel">
+        <div class="sec-hd">📊 거래량 상위 10</div>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th style="text-align:left">심볼</th><th>가격</th><th>24H %</th><th>거래량(M)</th></tr></thead>
+          <tbody id="vol-tbl"></tbody>
+        </table></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="panel">
+        <div class="sec-hd">💥 급락 TOP 6</div>
+        <div id="losers"></div>
+      </div>
+      <div class="panel">
+        <div class="sec-hd">💸 펀딩비 상위 10<span id="fund-next-info" style="margin-left:auto"></span></div>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th style="text-align:left">심볼</th><th>가격</th><th>24H %</th><th>펀딩비</th></tr></thead>
+          <tbody id="fund-tbl"></tbody>
+        </table></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 주요 일정 -->
+  <div class="panel">
+    <div class="sec-hd">📅 주요 코인 일정</div>
+    <div id="events"></div>
+  </div>
+
+  <div id="foot">
+    Bybit Futures · 자동갱신 30초<br>
+    실행: <code>python -m http.server 8080</code> → <code>http://localhost:8080/crypto_dashboard.html</code>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const fmtN=(n,d=2)=>n==null?'--':Number(n).toLocaleString('ko-KR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fmtP=n=>(n>0?'+':'')+fmtN(n,2)+'%';
+const cls=n=>n>0?'up':n<0?'dn':'neu';
+const pill=n=>`<span class="pill ${cls(n)}">${fmtP(n)}</span>`;
+const fmtVol=n=>n>=1000?fmtN(n/1000,1)+'B':fmtN(n,1)+'M';
+const fmtFund=n=>{const c=n>0?'dn':n<0?'up':'neu',s=n>0?'+':'';return`<span class="${c}">${s}${fmtN(n,4)}%</span>`};
+const fgColor=v=>v<=25?'#E85050':v<=45?'#F0A830':v<=55?'#8090A8':v<=75?'#27C87A':'#2DD4BF';
+function fmtPrice(n){
+  if(n>=10000)return fmtN(n,0); if(n>=100)return fmtN(n,1);
+  if(n>=1)return fmtN(n,3); return fmtN(n,5);
+}
+
+/* ────────────────────────────────────────────────
+   📅 이벤트 목록 — 직접 수정하세요
+   type: 'good'(호재) | 'bad'(악재) | 'watch'(주목) | 'neu'(중립)
+──────────────────────────────────────────────── */
+const EVENTS = [
+  // ── CPI 발표 (美 소비자물가지수 — BLS 공식 일정)
+  { date:'2026-07-14', sym:'CPI',    desc:'美 6월 CPI 발표 — 인플레이션 지표 (BLS 확정)',  type:'watch' },
+  { date:'2026-08-12', sym:'CPI',    desc:'美 7월 CPI 발표 (BLS 예정)',                    type:'watch' },
+  { date:'2026-09-10', sym:'CPI',    desc:'美 8월 CPI 발표 (BLS 예정)',                    type:'watch' },
+  { date:'2026-10-14', sym:'CPI',    desc:'美 9월 CPI 발표 (BLS 예정)',                    type:'watch' },
+  { date:'2026-11-12', sym:'CPI',    desc:'美 10월 CPI 발표 (BLS 예정)',                   type:'watch' },
+  { date:'2026-12-10', sym:'CPI',    desc:'美 11월 CPI 발표 (BLS 예정)',                   type:'watch' },
+
+  // ── FOMC 금리 결정 (연준 공식 일정)
+  { date:'2026-07-29', sym:'FOMC',   desc:'7월 FOMC 금리 결정 발표',                       type:'watch' },
+  { date:'2026-09-16', sym:'FOMC',   desc:'9월 FOMC 금리 결정 발표 + SEP 점도표',          type:'watch' },
+  { date:'2026-10-28', sym:'FOMC',   desc:'10월 FOMC 금리 결정 발표',                      type:'watch' },
+  { date:'2026-12-09', sym:'FOMC',   desc:'12월 FOMC 금리 결정 발표 + SEP 점도표',         type:'watch' },
+
+  // ── 나스닥 빅테크 실적 (크립토 연동 강함 — 예정일, 공식 발표 전 변동 가능)
+  { date:'2026-07-22', sym:'NASDAQ', desc:'MSFT·GOOGL·META 실적 예정 (AI 수요 지표)',      type:'watch' },
+  { date:'2026-07-31', sym:'NASDAQ', desc:'애플(AAPL) 실적 예정 — FY2026 Q3',             type:'watch' },
+  { date:'2026-08-01', sym:'NASDAQ', desc:'아마존(AMZN) 실적 예정',                        type:'watch' },
+  { date:'2026-08-26', sym:'NASDAQ', desc:'엔비디아(NVDA) 실적 발표 — AI/GPU 핵심 지표',  type:'watch' },
+
+  // ── 나스닥 옵션 만기 / Quad Witching (3분기·4분기 동시 만기)
+  { date:'2026-07-17', sym:'NASDAQ', desc:'나스닥 월간 옵션 만기 (3번째 금요일)',           type:'neu'   },
+  { date:'2026-08-21', sym:'NASDAQ', desc:'나스닥 월간 옵션 만기 (3번째 금요일)',           type:'neu'   },
+  { date:'2026-09-18', sym:'NASDAQ', desc:'쿼드 위칭 — 분기 선물·옵션 동시 만기',          type:'watch' },
+  { date:'2026-12-18', sym:'NASDAQ', desc:'쿼드 위칭 — 분기 선물·옵션 동시 만기',          type:'watch' },
+
+  // ── 잭슨홀 심포지엄 (연준 공식 확정)
+  { date:'2026-08-27', sym:'FED',    desc:'잭슨홀 심포지엄 개막 — 연준 의장 연설 (8/27~29)', type:'watch' },
+
+  // ── BTC 옵션 만기 (Deribit, 매월 마지막 금요일)
+  { date:'2026-07-31', sym:'BTC',    desc:'BTC 월간 옵션 만기 (Deribit)',                  type:'neu'   },
+  { date:'2026-08-28', sym:'BTC',    desc:'BTC 월간 옵션 만기 (Deribit)',                  type:'neu'   },
+  { date:'2026-09-25', sym:'BTC',    desc:'BTC·ETH 분기 옵션 만기 (Deribit)',              type:'neu'   },
+  { date:'2026-12-25', sym:'BTC',    desc:'BTC·ETH 연간 최대 옵션 만기 (Deribit, 크리스마스 — 실제 26일 결제)', type:'watch' },
+
+  // ── 크립토 개별 이벤트
+  { date:'2026-08-14', sym:'LAB',    desc:'벤처/팀 대규모 토큰 언락 (~95% 공급)',           type:'bad'   },
+];
+
+/* 이벤트 렌더 */
+function renderEvents(){
+  const today = new Date(); today.setHours(0,0,0,0);
+  const sorted = [...EVENTS].sort((a,b)=>a.date.localeCompare(b.date));
+
+  const BADGE = {
+    good:  {icon:'▲', label:'호재'},
+    bad:   {icon:'▼', label:'악재'},
+    watch: {icon:'!', label:'주목'},
+    neu:   {icon:'○', label:'중립'},
+  };
+
+  $('events').innerHTML = sorted.map(ev=>{
+    const d   = new Date(ev.date);
+    const diff= Math.round((d-today)/86400000);
+    const past= diff < 0;
+    const dday= past ? `D+${-diff}` : diff===0 ? 'D-DAY' : `D-${diff}`;
+    const ddayColor = past?'var(--m2)': diff<=3?'var(--dn)': diff<=7?'var(--am)':'var(--tl)';
+    const mo  = d.toLocaleDateString('ko-KR',{month:'short',day:'numeric'});
+    const b   = BADGE[ev.type]||BADGE.neu;
+    return `<div class="ev-row${past?' past':''}">
+      <span class="ev-date">${mo}</span>
+      <span class="ev-dday" style="color:${ddayColor}">${dday}</span>
+      <span class="ev-sym">${ev.sym}</span>
+      <span class="ev-desc">${ev.desc}</span>
+      <span class="ev-badge ${ev.type}">${b.icon} ${b.label}</span>
+    </div>`;
+  }).join('');
+}
+
+/* 다음 펀딩 */
+function calcNextFunding(){
+  const now=Date.now(), iv=8*60*60*1000;
+  const nextUtc=Math.ceil(now/iv)*iv, diff=nextUtc-now;
+  const h=Math.floor(diff/3600000), m=Math.floor((diff%3600000)/60000), s=Math.floor((diff%60000)/1000);
+  const kst=new Date(nextUtc+9*3600000);
+  const hh=String(kst.getUTCHours()).padStart(2,'0'), mm=String(kst.getUTCMinutes()).padStart(2,'0');
+  return{time:`${hh}:${mm} KST`, cd:`${h}h ${m}m ${s}s`};
+}
+function updateFundingClock(){
+  const f=calcNextFunding(), ft=$('fund-time'), fc=$('fund-cd');
+  if(ft){ft.textContent=f.time; fc.textContent='⏱ '+f.cd+' 후';}
+}
+
+async function fetchWhale(sym){
+  try{
+    const r=await fetch(`https://api.bybit.com/v5/market/account-ratio?category=linear&symbol=${sym}&period=1h&limit=1`);
+    const d=(await r.json()).result?.list?.[0];
+    return d?{buy:parseFloat(d.buyRatio)*100,sell:parseFloat(d.sellRatio)*100}:null;
+  }catch{return null;}
+}
+
+let timer, clockTimer, cd=30;
+
+async function load(){
+  clearInterval(timer); clearInterval(clockTimer);
+  $('cntbox').style.display='none';
+  $('lbar').style.display='';
+  $('rfbtn').textContent='로딩 중...';
+  $('err').style.display='none';
+  updateFundingClock();
+  clockTimer=setInterval(updateFundingClock,1000);
+
+  try{
+    const r=await fetch('https://api.bybit.com/v5/market/tickers?category=linear');
+    if(!r.ok) throw new Error('Bybit API 오류 '+r.status);
+    const raw=(await r.json()).result?.list||[];
+
+    const coins=raw
+      .filter(t=>t.symbol.endsWith('USDT')&&parseFloat(t.turnover24h||0)>500000)
+      .map(t=>({
+        sym:t.symbol.replace('USDT','').replace('1000','1k'),
+        raw:t.symbol,
+        price:parseFloat(t.lastPrice),
+        chg:parseFloat(t.price24hPcnt)*100,
+        vol:parseFloat(t.turnover24h)/1e6,
+        fund:parseFloat(t.fundingRate)*100,
+        high:parseFloat(t.highPrice24h),
+        low:parseFloat(t.lowPrice24h),
+      }))
+      .sort((a,b)=>b.vol-a.vol);
+
+    const btc=coins.find(c=>c.raw==='BTCUSDT');
+    const eth=coins.find(c=>c.raw==='ETHUSDT');
+    const byChg=[...coins].sort((a,b)=>b.chg-a.chg);
+    const byFund=[...coins].sort((a,b)=>b.fund-a.fund);
+
+    let fg=null;
+    try{const fr=await fetch('https://api.alternative.me/fng/?limit=1');const fd=(await fr.json()).data[0];fg={v:parseInt(fd.value),l:fd.value_classification};}catch{}
+
+    const wSym=['BTCUSDT','ETHUSDT','SOLUSDT','XRPUSDT','LABUSDT'];
+    const wData=await Promise.all(wSym.map(s=>fetchWhale(s)));
+
+    /* 렌더 */
+    $('stats').innerHTML=`
+      <div class="sc"><div class="sc-l">BTC</div>
+        <div class="sc-v ${cls(btc?.chg)}">$${btc?fmtPrice(btc.price):'--'}</div>
+        <div class="sc-s">${btc?pill(btc.chg):''}</div></div>
+      <div class="sc"><div class="sc-l">ETH</div>
+        <div class="sc-v ${cls(eth?.chg)}">$${eth?fmtPrice(eth.price):'--'}</div>
+        <div class="sc-s">${eth?pill(eth.chg):''}</div></div>
+      <div class="sc"><div class="sc-l">공포탐욕</div>
+        <div class="sc-v" style="color:${fg?fgColor(fg.v):'var(--m1)'}">${fg?fg.v:'--'}</div>
+        <div class="sc-s">${fg?fg.l:'--'}</div></div>
+      <div class="sc"><div class="sc-l">다음 펀딩 (KST)</div>
+        <div class="sc-v" id="fund-time" style="font-size:22px">--</div>
+        <div class="sc-s" id="fund-cd">--</div></div>`;
+    updateFundingClock();
+    clearInterval(clockTimer);
+    clockTimer=setInterval(updateFundingClock,1000);
+
+    $('whale').innerHTML=wSym.map((s,i)=>{
+      const d=wData[i], sym=s.replace('USDT','');
+      if(!d) return`<div class="wh"><span class="wh-sym">${sym}</span><span class="neu" style="font-size:14px">-</span></div>`;
+      const lCls=d.buy>=50?'up':'dn', sCls=d.sell>50?'dn':'up';
+      return`<div class="wh">
+        <span class="wh-sym">${sym}</span>
+        <span class="wh-pct l ${lCls}">롱 ${d.buy.toFixed(1)}%</span>
+        <div class="wh-bar"><div class="wh-bar-l" style="width:${d.buy}%"></div></div>
+        <span class="wh-pct ${sCls}">숏 ${d.sell.toFixed(1)}%</span>
+      </div>`;
+    }).join('');
+
+    const mvHtml=list=>list.slice(0,6).map((x,i)=>`
+      <div class="mv">
+        <span class="mv-rk">${i+1}</span>
+        <span class="mv-sym">${x.sym}</span>
+        <span class="mv-pr">$${fmtPrice(x.price)}</span>
+        <span class="mv-chg ${cls(x.chg)}">${fmtP(x.chg)}</span>
+      </div>`).join('');
+    $('gainers').innerHTML=mvHtml(byChg);
+    $('losers').innerHTML=mvHtml([...byChg].reverse());
+
+    $('vol-tbl').innerHTML=coins.slice(0,10).map((x,i)=>`
+      <tr>
+        <td><span class="rk">${i+1}</span>${x.sym}</td>
+        <td>$${fmtPrice(x.price)}</td>
+        <td>${pill(x.chg)}</td>
+        <td>${fmtVol(x.vol)}</td>
+      </tr>`).join('');
+
+    const fNext=calcNextFunding();
+    $('fund-next-info').innerHTML=`<span style="font-size:13px;color:var(--am);font-family:var(--fn);white-space:nowrap">⏱ ${fNext.time} · ${fNext.cd}</span>`;
+    $('fund-tbl').innerHTML=byFund.slice(0,10).map((x,i)=>`
+      <tr>
+        <td><span class="rk">${i+1}</span>${x.sym}</td>
+        <td>$${fmtPrice(x.price)}</td>
+        <td>${pill(x.chg)}</td>
+        <td>${fmtFund(x.fund)}</td>
+      </tr>`).join('');
+
+    renderEvents();
+
+    $('ts').textContent='업데이트 '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+
+  }catch(e){
+    $('err').style.display=''; $('err').textContent='⚠️ '+e.message;
+  }
+
+  $('lbar').style.display='none';
+  $('rfbtn').textContent='새로고침';
+  cd=30; $('cntbox').style.display=''; $('sec').textContent=cd;
+  timer=setInterval(()=>{$('sec').textContent=--cd; if(cd<=0)load();},1000);
+}
+
+load();
+</script>
+</body>
+</html>
